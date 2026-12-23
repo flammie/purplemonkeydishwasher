@@ -17,14 +17,14 @@ PREFIX2=$(AUTHOR2)-$(YEAR)-$(CONFERENCE)
 PAPER=$(PREFIX).pdf
 ONLINE=$(PREFIX).markdown
 PAPER2=$(PREFIX2).pdf
-ONLINE2=$(PREFIX2).markdown§
+ONLINE2=$(PREFIX2).markdown
 BEAMER=$(PREFIX)-beamer.pdf
 POSTER=$(PREFIX)-poster.pdf
 BOASTER=$(PREFIX)-beamer-boaster.pdf
 ## bibtexes cannot always handle hyphens
 BIB=$(CONFERENCE)$(YEAR).bib
 
-all: $(PAPER) $(ONLINE) $(BEAMER) $(BOASTER)
+all: $(PAPER) $(ONLINE) $(PAPER2) $(ONLINE2)
 
 $(BOASTER): $(POSTER)
 
