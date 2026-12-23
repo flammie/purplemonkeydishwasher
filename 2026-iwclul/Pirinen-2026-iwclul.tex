@@ -1,0 +1,376 @@
+\documentclass[free]{flammie}
+
+
+\title{Rule-based methods for pre-processing text for Uralic text-to-speech}
+
+\author{Flammie A Pirinen \\
+  UiT Norgga árktalaš universitehtta \\
+  Divvun \\
+  Tromsø, Norway \\
+  \texttt{first.last@uit.no} \\
+  }
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+    The main components of text-to-speech pipelines are composed of largely
+    data-driven tools.  However, there are some corner cases in running text,
+    which data-driven systems do not handle correctly, that can be fixed with
+    pre-processing.  This concerns for example abbreviations, acronyms, arabic
+    and roman numerals and other codes that need to be read out in a way that is
+    unexpected and may depend on context.  Especially with Uralic languages
+    these expressions can have unmarked inflections determined by e.g.\
+    agreement only, or they can hide in dynamically created compounds in a way
+    that makes it hard for pure data-driven approach to tackle.  We describe
+    here a rule-based system that is used as a part of our end-user ready TTS
+    applications.
+\end{abstract}
+
+
+\section{Introduction}
+
+Text-preprocessing can be a crucial part of consumer-ready end user
+text-to-speech product.  Raw text can contain many types of expressions that are
+pronounced in unexpected ways, such as arabic and roman numbers, abbreviations
+and acronyms and all kinds of code expressions like URLs.  In many of the Uralic
+languages reading of these expressions cn be highly dependent on the context.
+What a pre-processing system does is it writes out these expressions in a format
+that can be readily read out as normal text, for example turning ``8'' to
+\textit{eight} and ``e.g''.\ into \textit{for example} in an English text-to-speech
+system\footnote{We use some invented English examples throughout the article to
+illustrate the problem space but we have not implemented an English TTS, the
+examples are merely meant to help the reader who may not have prior knowledge of
+our target languages.}.
+
+
+There are several problems with expressions that require preprocessing.  On one
+hand, a subset of them are dynamic and productive and boundless, such as
+numerals, URLs and the like, so it is unlikely that all of them have been found
+in training material.  On the other hand they are also varying on context, for
+example numbers are read differently when they are a part of time expression,
+like ``28. 2. 1984'', ideally \textit{twenty-eighth of February
+nineteen-eighty-four}, than otherwise (e.g.\ \textit{twenty-eighth second}).  On
+top of that, in Uralic languages expressions need to be read differently based
+on syntactic context, with no change in the notation, for example in Finnish:
+``8 autoa'' \textit{kahdeksan autoa} (8 cars) vs. ``8 autolle''
+\textit{kahdeksalle autolle} (for 8 cars), the case of the whole phrase is
+applied on the numeral in agreement.
+
+To summarise the problem we are solving in this article, we have included few
+example inputs and expected outputs in the figure~\ref{fig:io-examples}.  The
+examples are taken from the automated tests we used in the development and are
+detailed later in the article.  An important aspect of the problem shown in
+these examples is that the numbers here have a context-specific reading: the
+dates have specific style and the numerals in phrases agree with the case and
+number of the phrase without explicit case marking on the arabic digits.
+
+\begin{figure}
+
+Hänen roindupäivy on \textbf{24.9.} $\rightarrow$
+    hänen roindupäivy on \textbf{kahteskymmenes nelläs yheksätty} \\
+Häi rodiihes \textbf{30.3.1993.} $\rightarrow$
+    häi rodiihes \textbf{kolmaskymmenes kolmattu tuhat yheksäsadua yheksäkymmen
+    kolme} \\
+Niilöin miäry kazvoi \textbf{2 073 741 000} yksilössäh. $\rightarrow$
+    niilöin miäry kazvoi \textbf{kahtehmiljardah seiččemehkymmenehkolmehmiljonah
+    seiččemehsadahnellähkymmenehyhtehtuhandeh} yksilössäh \\
+Budžiettu kazvoi \textbf{156 900} eurol. $\rightarrow$
+    nbudžiettu kazvoi \textbf{sualviijelkymmenelkuvveltuhandel yheksälsual}
+    eurol
+    \caption{Example sentences in Livvi Karelian (olo) demonstrating the problem
+    we aim to solve in this article.\label{fig:io-examples}}
+\end{figure}
+
+Our \textit{novel contribution} in this article is a rule-based system for
+pre-processing texts, and the system has been used in context of several Uralic
+languages for purpose of text-to-speech.  There are initial implementations for
+following languages: Livvi Karelian (olo)\footnote{we use the ISO 639 language
+codes in the article to refer to languages and we use the name given in the ISO
+standards for the name of the language}, North Sámi (sme), South Sámi (sma) and
+Lule Sámi (smj).  The systems are based on existing framework of rule-based
+language technologies in GiellaLT infrastructure~\cite{moshagen2023giellalt},
+that have been extended for TTS pre-processing.  Our implementation detailed in
+this article is the language-agnostic part and the integration to language
+modules.  The underlying rules written in the language-specific parts under
+these projects are not the focus of this article, but we use them provide
+linguistic insights and examples.
+
+Our \textit{motivation} for this work was to finalise and improve existing
+text-to-speech systems for Uralic languages.  We aim to create improved and more
+predictable readings for certain ambiguous expressions using linguistic rules.
+We also make the use of rule-based components in this context more systematic
+and document the overarching principle.
+
+
+\section{Background}
+
+There are several pre-existing resources in the fields of Uralic TTS on the one
+hand and Uralic rule-based NLP on the other hand.  In this article we highlight
+an intersection of these technologies from a point of view of the rule-based
+text pre-processing for TTS systems in Uralic languages, that has not been
+documented before to our knowledge.  For text-to-speech technologies within
+minority and Indigenous Uralic langauges,
+e.g.~\cite{hiovain2023developing,hiovain2025world} have created text-to-speech
+systems for several Sámi languages, that can use the pre-processing modules.  In
+this article we do not study the quality of the sound synthesis, but only
+concentrate on the text-to-text pre-processing part.
+
+For the rule-based NLP we base our work on the GiellaLT infrastrucuture,
+c.f.~\cite{moshagen2023giellalt} for an overview of rule-based natural language
+processing systems for Uralic languages in tradition of finite-state automata
+and constraint grammars.  The rule-based systems in this infrastructure already
+contained full-fledged morphological analysers for the languages, but also basic
+transcription expressions used for example in the context of computer aided
+language learning (CALL).  The main technological contribution in this article
+is thus the description of how these are combined together and what adaptations
+were necessary, as well as the technological implementation of the tools
+performing the normalisation and pre-processing itself.  These are the parts
+that have not been previously systematically studied and documented.
+
+There is ample pre-existing research on the role of pre-processing in the TTS
+systems, for an overview see e.g.~\cite{sproat1996multilingual}.  In this
+article we describe the combination of rule-based pre-processing built into
+traditional finite state morphologies and how it applies for Uralic language
+technologies.
+
+\section{Methods}
+
+In this article we use the rule-based language processing of Uralic languages
+from GiellaLT infrastructure.  The rule-based systems for language processing of
+Uralic languages is based on two key technologies: \textit{Finite State
+Morphology}~\cite{beesley2003finite} with free/open source implenetation by
+HFST~\cite{linden2013hfst} and \textit{Constraint
+Grammar}~\cite{karlsson1990constraint} with free/open source implementation by
+VISL CG 3~\cite{bick2015cg}.
+
+The GiellaLT language infrastructure is composed of tool-based pipelines, so,
+for TTS we have created a custom pipeline.  Pipeline is built of blocks that
+roughly correspond to a single command-line too invocation per step, that
+typically utilise one or more finite-state automata and/or one or more
+constraint grammar rulesets.  Some parts of pipeline may also contain more
+specialised processing or program logci beyond that encoded in a finite state
+automaton or VISL CG 3 ruleset.  The pipelines can vary a bit from language to
+language, but the overall shape of all pipelines consists of:
+
+\begin{enumerate}
+    \item tokenising, using finite-state automata and \texttt{hfst-tokenise},
+    \item white-space processing, using finite-state automata and
+        \texttt{divvun-runtime},
+    \item multiword processing, using VISL CG 3 rules,
+    \item morphological disambiguation, using VISL CG 3 rules,
+    \item syntactic function analysis, using VISL CG 3 rules,
+    \item dependency analysis and disambiguation, using VISL CG 3 rules,
+    \item \textit{TTS-specific disambiguation and rewriting}, using VISL CG 3
+        rules,
+    \item \textbf{text normalisation}, using finite-state automata and a new
+        tool,
+    \item \textit{normalisation disambiguation and cleanup}, using VISL CG 3
+        rules, and
+    \item \textbf{phonemisation and further normalisation}, using finite-state
+        automata and a new tool.
+\end{enumerate}
+
+The \textit{italicised} steps are TTS-specific and optional, and
+\textbf{bold-face} steps are the main processing steps for TTS, the rest of the
+steps are shared with general analysis pipelines (while we haven't detailed
+those steps here, writing TTS system will sometimes involve updating and
+improving the general parts of the system as well; these have been thoroughly
+documented in e.g.~\cite{moshagen2023giellalt,beesley2003finite}).
+
+The \textbf{text normalisation} phase is implemented as a new bespoke tool that
+processes morpho-syntactically annotated texts looking for specific analyses and
+uses finite-state transducers to map the analysed forms to their normalised,
+read-out versions.  The typical analyses we have used to normalise in GiellaLT
+tag
+format\footnote{\url{https://giellalt.github.io/lang/common/MorphologicalTags.html}}
+are: \texttt{+Sem/Date} and \texttt{+Sem/Year} for normalising arabic digits in
+date expression, \texttt{+Sem/Time-clock} for arabic digits in clock time
+expressions, and \texttt{+Arab} for all the rest arabic digit expressions;
+\texttt{+Roman} for roman numerals, \texttt{+ACR} for acronyms and
+\texttt{+ABBR} for abbreviations; \texttt{+Symbol} for specific symbols that
+need reading out except for emojis which have their own analysis
+\texttt{+Emoji}.  The FST's that map analysed forms into normalised forms are
+similar to morphological analyser generator automata in Finite State Morphology,
+they are usually implemented in \texttt{lexc}, a description language for
+morphological lexicons and morphotactics (a part of \textit{Finite State
+Morphology} described thoroughly in~\cite{beesley2003finite}).  For
+abbreviations, acronyms, symbols and emojis the automaton is typically a simple
+lookup list, e.g.\ ``e.g''.\ maps to \textit{for example} with a simple lexc
+line \verb|e.g.:for% example # ;|.  The numerals cannot be implemented by simple
+lookup tables since there is an infinite amount of numerals.  When building a
+TTS pre-processor on top of a pre-existing natural langauge analyser in FST
+format, it is likely that the morphological analyser already carries an
+implementation of the internal morphotactics of the numerals, this can be
+readily re-used in transcription as well.  See an example of relevant lexc codes
+in figure~\ref{fig:transcriptor}
+
+\begin{figure}
+``abbreviations2text.lexc'':
+\begin{verbatim}
+LEXICON Root
+A:ampera # ;
+abstr.:abstrákta # ;
+adv.:advokáhtta # ;
+\end{verbatim}
+``date2text.lexc'':
+\begin{verbatim}
+LEXICON Root
+@U.M.1@:ođđajagemánu% @U.M.1@ 31DAYS ;
+@U.M.2@:guovvamánu% @U.M.2@   29DAYS ;
+LEXICON 31DAYS
+31:golbmalogivuosttaš B      ;
+30DAYS ;
+LEXICON 30DAYS
+3%0:golbmalogát B      ;
+29DAYS ;
+LEXICON 29DAYS
+1:vuosttaš              B ;
+...
+LEXICON B
+%.:% beaivve   MONTH ;
+...
+\end{verbatim}
+    \caption{Lexc codes for transcribing North Sámi texts (simplified for
+    dates)\label{fig:transcriptor}}
+\end{figure}
+
+The normalisation process operates in multiple steps, firstly, the input is
+morphosyntactic analysis from VISL CG 3 process, the surface form of the matched
+analysis tags listed above is looked up from the transcribing transducer.
+Transcribing transducers' output can be a full expression, word-form or lemma.
+If it is a lemma the normaliser will try transferring the morphological analysis
+from the original CG output into new lemma and re-generate it.  If it doesn't
+look like a lemma or doesn't match the part-of-speech of the source analysis the
+transcription is taken as is, otherwise the regeneration process will result
+into one or more inflected readouts.  This complicated processing is needed, to
+ensure that underspecified numerals and abbreviations can be read out in the
+morphosyntactic form, that has been determined by the morphosyntactic analysis,
+for example agreement in some Uralic languages can determine the case of
+numerals and abbreviations without it being explicitly marked.  It is also there
+to carry over the explicitly marked inflection of acronyms if the lookup list
+only generates a lemma.
+
+The \textbf{phonemisation} part of the pipeline is also a new tool, that
+performs further normalisation to the texts, including lowercasing and
+normalising or phonemising foreign characters in the text.  This is made to have
+the text match the data found in the TTS synthesis training data, otherwise
+non-existent characters will either be silent or otherwise lead the synthesiser
+language models astray.  The phonemisation can also normalise and read out the
+parts of the text that did not get resolved in normalisation steps.  If an
+acronym isn't in the lookup list, for example if there is no standard way to
+read out \textit{SQL}, the normaliser can fall-back to read it as ``ess cue
+ell'' (this is often preferred in end user products over trying to read out an
+English phrase ``structured query language'' in the target language).  Same
+mechanism can be used to read leftover numeric expressions digit by digit.  The
+phonemisations are currently mostly implemented with a simple regular
+expressions instead of a lexc grammars, an example snippet of this is in
+Figure~\ref{fig:phonem}.
+
+\begin{figure}
+\small
+\begin{verbatim}
+  A -> a a " ",
+  Á -> á á " ",
+  E -> e e " ",
+  B -> b e e " ",
+  C -> c e e " ",
+  Č -> č e e " ",
+  ...
+\end{verbatim}
+    \caption{Regular expression (part of it) for phonemising acronyms in North
+    Sámi\label{fig:phonem}}
+\end{figure}
+
+
+The \textit{TTS-specific disambiguation and rewriting} as well as
+\textit{normalisation disambiguation and cleanup} are implemented as VISL CG 3
+rulesets.  Some examples of these rules can be found from
+Figure~\ref{fig:cg-rules}.  The TTS-specific disambiguation and rewriting is
+used for selecting the readings that are easiest to process by further
+normalisation steps, for example we select a dynamic compound reading for
+ambiguous compounds, such as CD-player or music-CD, to have easier access to
+acronym reading of CD.\@ This uses the sub-reading mechanism of modern VISL CG 3
+so the subtoken `CD' gets processesd as if it was just the token `CD' outside
+the compound.  Other uses of this ruleset include making some readings more
+systematic, e.g.\ ensuring arabic numbers get systematic and distinct analyses
+from other numerals.  The normalisation disambiguation is used for further
+disambiguating ambiguous normalisation, for example selecting the month-name
+reading in specific contexts or selecting country-specific way of reading out
+numerals (e.g.\ type fifteen-hundred in Norway but thousand-five-hundred in
+Finland).
+
+\begin{figure}
+\small
+\begin{verbatim}
+# dynamic compound fixing
+SUBSTITUTE SUB:1 (Cmp) (*)
+    TARGET (Cmp) ;
+# number agreement coercion:
+REMOVE (Num Arab Sg Nom)
+    (0 (Num Arab))
+        (NEGATE 0 Sem/Date) ;
+SUBSTITUTE (Num Arab) (Num Arab Card Sg Ade)
+    TARGET (Num Arab)
+    IF (1 (Sg Ade))
+        (NEGATE 0 NUM)
+        (NEGATE 0 CASE)
+        (NEGATE 0 Sem/Date OR Sem/Time-clock) ;
+\end{verbatim}
+    \caption{Constraint grammar rules for TTS specific handling of syntactic
+    phenomena\label{fig:cg-rules}.}
+\end{figure}
+
+In the TTS projects we have done so far, we have implemented the
+text-preprocessing component following a software engineering practice named
+\textit{test-driven development} (TDD).  This means that in early phases of the
+project the infrastructure engineers work together with language engineers to
+create a test suite of examples which the resulting TTS system must be able to
+read in a specific manner.  The system is modelled from the realistic data,
+e.g.\ if we work together with a news broadcaster to create TTS for reading out
+news, the aim of the test set is to have example phrases and sentences that are
+likely to appear in news materials, e.g.\ dates and figures that appear in
+reporting like expressions of money, percentages and party name abbreviations.
+An example of such test suite is in~\ref{fig:io-examples}.
+
+\section{Conclusion}
+
+We have implemented a TTS preprocessing pipeline for rule-based pre-processing
+of texts in a TTS system.  We showed that leveraging existing rule-based
+morphological analysers, it is possible to output wanted textual expressions for
+the given abbreviations, numeral expressions and other codified expressions,
+using the linguistic analyses as a source of information for selecting the
+correct readings.  The work has been implemented in several Uralic languages and
+has been taken in use in publically available end-user systems.
+
+
+\section*{Limitations}
+
+In this article we studied a handful of Uralic languages and their
+implementation of the text pre-processing.  Further studies and development is
+needed to ensure that the methodology presented applies for languages beyond
+Uralic languages.
+
+This article concentrates on the technological implementation and the underlying
+programming of the text pre-processing system.  In our future work we will study
+further the language specific parts of developing the pre-processing system,
+including work-flows and the human resources required to implement language
+specific parts of the pre-processing, as this is commonly cited as a bottleneck
+for rule-based approaches.
+
+\section*{Ethical Issues}
+
+The pre-processing systems have been implemented by fully paid colleagues and
+crowd-sourcing or underpaid annotators have been employed.  The pre-processing
+pipelines are developed and experimented with locally on an average end-user
+computers, without excessive waste of energy and drinking water such as it is
+used by large language models or artificial intelligence.
+
+% Entries for the entire Anthology, followed by custom entries
+\bibliography{iwclul2026}
+
+\appendix
+
+
+\end{document}
