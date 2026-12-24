@@ -110,8 +110,14 @@ I have curated [some bibliographies](bibs/) and wrote scripts to convert them
 to other formats. Or just use [pirinen.bib](bibs/pirinen.bib) directly to find
 a suitable bibtex snippet.
 
+Names written as used on the paper, that means that older articles exis under
+the older name if not updated afterwards.
+
 ### Edited volumes and conference proceedings
 
+1. Trond Trosterud, Linda Wiechetek, **Flammie A Pirinen** (editors)
+   *Writing Saami in the 21st Century*, published in Nordlyd volume 49 issue 2,
+   [Publisher's version](https://doi.org/10.7557/12.492)
 1. Trond Trosterud, Linda Wiechetek, Flammie Pirinen (editors)
    *Proceedings of the 9th Workshop on Constraint Grammar and Finite State NLP*,
    in Tallinn, Estonia, published in ACL anthology: nodalida workshops.
@@ -165,17 +171,27 @@ a suitable bibtex snippet.
 
 ###  Publications in conferences and journals
 
-Names written as used on the paper, will be uptdated if I get to it.
-
+1. **Flammie A Pirinen**, 2026
+   [Rule-based methods for pre-processing text for Uralic
+   text-to-speech](2026-iwclul/Pirinen-2026-iwclul.html), in IWCLUL 2026,
+   München, Germany.
+   [Publisher's version](https://aclanthology.org/2026.iwclul-1.10/)
+1. Linda Wiechetek, **Flammie A Pirinen**, 2026
+   [Creating a South Sámi Treebank and a rule-based dependency tool: How can we
+   identify copula drop, conjunction drop and subject
+   infinitives?](2026-iwclul/Pirinen-2026-iwclul.html), in IWCLUL 2026, München,
+   Germany. [Publisher's version](https://aclanthology.org/2026.iwclul-1.4/)
 1. **Flammie A Pirinen**. 2025
    [Can advances in NLP lead to worse results for Uralic languages and how can
    we fight back? Experiences from the world of automatic spell-checking and
    correction for Finnish](2025-iwclul/Pirinen-2025-iwclul.html).
-   In IWCLUL 2025, Joensuu, Finland. [Publisher's version]() tba
+   In IWCLUL 2025, Joensuu, Finland. [Publisher's
+   version](https://aclanthology.org/2025.iwclul-1.4/)
 1. **Flammie A Pirinen**, Trond Trosterud, Jack Rueter. 2025
    [Language technology for the minority Finnic
-   languages](2025-iwclul/Pirinen-2025-iwclul-baltic.html).
-   In IWCLUL 2025, Joensuu, Finland. [Publisher's version]() tba
+   languages](2025-iwclul/Pirinen-2025-iwclul-baltic.html).  In IWCLUL 2025,
+   Joensuu, Finland. [Publisher's
+   version](https://aclanthology.org/2025.iwclul-1.6/)
 1. Linda Wiechetek, **Flammie A Pirinen**, and Maja Lisa Kappfjell. 2025.
    [How to Create Treebanks without Human Annotators – An Indigenous Language
    Grammar Checker for Treebank
